@@ -312,3 +312,20 @@
 - **范围外三市复核**：佛山 `/zwgk/txgg/` 最新 11-25、部门规范性文件 `/zwgk/zcwj/jsgc/` 最新 11-23；东莞 `gkmlpt/api/all/796` post_count=6221，11-30 仅演练公告与职称征集；中山 `/zwgk/gggs/` 最新 11-27、部门规范性文件最新 08-07。
 - **本期新确认不可达**：厦门 `js.xm.gov.cn`、常州 `zjj.changzhou.gov.cn`、绍兴 `sxjs.sx.gov.cn`、泉州 `zjj.quanzhou.gov.cn`、洛阳 `zjj.ly.gov.cn`、宜昌 `zjj.yichang.gov.cn`、绵阳 `zjj.mianyang.gov.cn`、大连 `zjj.dl.gov.cn`、唐山 `zjj.tangshan.gov.cn`、芜湖 `zjj.wuhu.gov.cn` 均 DNS 000；襄阳 `zjj.xiangyang.gov.cn` https 502／http 404。
 - **可读性新增**：株洲、嘉兴、蚌埠、新乡本期均 200（延续上期结论）；南京 `fcj.nanjing.gov.cn` 须完整浏览器头；温州须 JPAAS（col1229206191）。
+
+### 2026-12-02 期新增／修正（第 96 期实测）
+
+> **本期住建部全站重新静态化：`MakeTime` 由 11-30 19:30:26 推进至 `2026-12-01 19:00:14`**，触发件即《城市建筑垃圾管理办法（征求意见稿）》（正文「发布时间」19:00:02）。政策发布、工作动态、标准公告、规章库、规范性文件库、政策解读六栏最新仍止 11-26／11-30，窗口内新增集中于文件库 6 件（1 规章草案＋5 国标稿＋1 估价师名单公告）。
+
+- **★ 住建部 JPAAS `tagId` 分栏规则修正（重要）**：`tagId=「栏目-list」` **仅对政策发布／工作动态／标准公告／政策解读四栏有效**；**文件库（`vhiC3JxmPC8o7Lqg4Jw0E`）、标准征求（`Pgf4Z2WE0oiRbuRzvrIVA`）、规章库（`DDOs7kRcD3aqX6vDea1GY`）、行政规范性文件库（`CddoJMk2fUTffhM06m29m`）须用 `tagId=「内容1」`**，用「栏目-list」返回「模版内容不能为空！」（约 193 字节空壳）。本期 A 组与 G 组各自独立复现。另：Python `requests` 须 `r.content.decode('utf-8')`，直接 `r.text` 会按 ISO-8859-1 解码致正则全空。
+- **天津**：通知公告真实入口为 `/xxgk_70/tzgg/`（`/zwgk_70/tzgg/` 404），`var item_<id> = {title, fileNum, url, doctime};` 内联数组 1 739 条可直接正则解析；决策意见征集 `/hdjl_70/jcyjzj/` 列表 `data-stime` 内联时间。
+- **江西**：实域 **`zjt.jiangxi.gov.cn`（http）**，任务书所给 `jzt.*` DNS 不解析、`https` 502；`/{栏目}/{栏目}-articleList.json` 七栏（wjtz/gsgg/flfgg/gfxwj/dczj/zcfg100/zcjd）均可直读。
+- **安徽**：`/wjgk/tzgg/index.html` 已变为 JS 壳页（仅 4 条导航），须走 `/site/label/8888` 全参数接口（`catIds`、`file=/jh4/zjt/xxgk/publicInfoList_newest2022`＋UA／Referer）。
+- **上海**：`/zdgk/index.html` 必须并读 `index_2.html`；`<meta PubDate>` **仅到日无分钟**；详情页 `<title>` 仅栏名「建设管理」，标题一致性须读正文标题与「文件编号」字段。12-01 单日 3 件（556号 收录、539号 名单、584号 燃气指南）。
+- **南京**：`/njszfbzhfcj/` 栏目目录为 shell，须从首页「政府文件及解读」抓 `202612/t20261201_*.html` 直链；详情含「生成日期」结构化字段。
+- **嘉兴**：`jsj.jiaxing.gov.cn/col/col1229352091/art/2026/art_*.html` 可读，页面「发布日期：YYYY-MM-DD HH:MM」精确到分钟，正文含价格表。
+- **河南省厅**：详情 http 301 → 须 `-L` 到 https；`<meta PubDate>` 带毫秒；落款常早 1 日（本期落款 11-30、挂网 12-01）。
+- **云南**：公示公告栏 `/ywdt/gsgg/` 可读（「时间：YYYY-MM-DD HH:MM」＋「来源：处室」），但**部分正文为扫描图片无文字层**，条款不可核读时不得入正文。
+- **烟台（新增两条踩坑）**：①局站 JPAAS **单页硬上限 12 条**（`pageSize=60` 实际只返 12 条），须翻页累积去重；②局站政策法规／城市更新栏详情正文普遍为**扫描件 PDF**（`var pdfUrl`），`pdftotext` 输出 0 字节，须 `pdftoppm -r 200` ＋ `tesseract -l chi_sim`；门户接口单页可返 30 条。
+- **门禁脚本 `verify_brief.py` 两处修正（本期新检出）**：①细键命中前增加**标题相似度复核（阈值 0.34）**——历史存在「标题括注中引用他人文号」导致细键假命中（如「废止…9号文件的通知」被判为与「9号 征意结果反馈」同一文件），相似度不足时降级为警告并改走标题指纹；②追踪库重复建档检测的 `first_region` 取键，若首个分句无文号则退化为全文首个文号，避免「文号写在括注里」导致漏建档、进而误判重复建档。合并 1 组既有重复建档（建房规〔2026〕3号，主题 #402 并入 #223）。
+- **不可达复测**：河北 412（第 8 期）、甘肃 DNS 000、青海 DNS 000（较「412 反爬」退化）、成都 412、泰州 `jsj.taizhou.gov.cn` 502、日照 502、合肥 521、襄阳 https 502／http 404；厦门／常州／泉州／洛阳／绵阳／大连／沈阳／唐山／芜湖／西安／宜昌／淄博／淮安／盐城／连云港／徐州／汕头／漳州／德州／湘潭／绍兴／金华／长沙／郑州 DNS 000。

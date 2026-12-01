@@ -229,10 +229,22 @@ def main():
     for it in items:
         hit, kind = None, ''
         if it['docno'] and it['docno'] in fine_index:
-            hit, kind = fine_index[it['docno']][0], '文号（含机关代字）'
-        elif it['ntitle'] and it['ntitle'] in title_index:
+            # 2026-12-02 修正：细键只取代字后 4 字 + 年 + 序号，历史上曾出现「细键命中但
+            # 标题毫不相干」的误判（如「废止烟建住房〔2026〕9号文件的通知」被判为与
+            # 「意见征集结果反馈」同一文件——后者标题的括注里引用了前者文号）。
+            # 故细键命中前先做标题相似度复核：相似度 < 0.34 视为「文号引用／碰撞」，
+            # 降级为警告并改走标题指纹比对，避免把「引用他人文号」的文件判成重复。
+            cand = fine_index[it['docno']][0]
+            s_fine = sim(it['ntitle'], cand[3])
+            if s_fine >= 0.34:
+                hit, kind = cand, '文号（含机关代字）'
+            else:
+                warns.append(f'文号被引用／碰撞：{it["title"][:34]} ↔ {cand[0]}「{cand[1][:26]}」'
+                             f'细键同为 {it["docno"]}、标题相似度仅 {s_fine:.2f}，按「引用」处理，'
+                             f'改走标题指纹比对')
+        if not hit and it['ntitle'] and it['ntitle'] in title_index:
             hit, kind = title_index[it['ntitle']][0], '标题指纹'
-        elif it['docno_coarse'] and it['docno_coarse'] in coarse_index:
+        if not hit and it['docno_coarse'] and it['docno_coarse'] in coarse_index:
             cands = coarse_index[it['docno_coarse']]
             best = max(cands, key=lambda r: sim(it['ntitle'], r[3]))
             s_ = sim(it['ntitle'], best[3])
@@ -287,6 +299,13 @@ def main():
             head = re.split(r'[；;]', str(x.get('first_region', '')))[0]
             if re.search(r'上位|依据|参照|落实|贯彻', head):
                 head = ''
+            # 2026-12-02 修正：部分建档把文号写在「起草背景／上位依据」括注里
+            #（如「依据国发〔2026〕11号…印发【本件文号】」），首个分句无文号但全文有，
+            # 此时退化为「全文首个文号」，避免漏建档导致本期被误判为重复建档。
+            if not head or not docno_key(head):
+                head = re.split(r'[；;]', str(x.get('first_region', '')))[0]
+                if not docno_key(head):
+                    head = str(x.get('first_region', ''))
             key = docno_key(head) if head else None
             if not key:
                 continue
