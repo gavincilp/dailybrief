@@ -340,3 +340,20 @@
 - **烟台**：局站政策法规／城市更新栏详情正文普遍为扫描 PDF（`var pdfUrl` 指向 `/cms_files/filemanager/...pdf`），`pdftotext` 输出为空，须 `pdftoppm -r 200` ＋ `tesseract -l chi_sim` 逐页 OCR；本期 烟建住房〔2026〕30号 6 页即此法核读全文。
 - **不可达复测**：河北 412（第 9 期延续）、甘肃 `zfcxjst.gansu.gov.cn` DNS 000／`zjt.gansu.gov.cn` 412、青海 DNS 000／412、成都 412、泰州 `jsj.taizhou.gov.cn` 502、日照 502、合肥 521、襄阳 https 502／http 404；**武汉门户专题 `3g.wuhan.gov.cn/ztzl/24zt/szfhcsgx` 为 ajax 动态加载**，静态取不到列表，须以主站栏目＋`zcfg.json` 交叉验证。
 - **域名陷阱再确认**：济南／青岛／潍坊任务书所给 `zjj.*` 均不解析，真实入口分别为 `jncc.jinan.gov.cn`、`sjw.qingdao.gov.cn`；威海 `zjj.weihai.gov.cn` 首页仅工作动态、未见政策文件栏目入口。
+
+### 2026-12-04 期新增／修正（第 98 期实测）
+
+> **本期住建部全站重新静态化：`MakeTime` 由 12-02 18:00:35 推进至 `2026-12-03 16:47:58`**，部本级新增 3 件（收取 2 条：建办标函〔2026〕292号 好房子经验清单第三批、建法〔2026〕73号 法治宣教方案；18 项标准英文版公告按口径剔除）。`<meta PubDate>` 批量改写陷阱仍在，窗口判定一律用正文「发布时间：YYYY-MM-DD HH:MM」。
+
+- **★ 烟台两站 JPAAS 分页突破（本期最关键，解决长期「只能读首 12 条」问题）**：局站 `zjj.yantai.gov.cn`（webId=179、tplSetId=GC2egDexn2qAbtVty6wAZ、tagId=「当前栏目list」小写 l）与门户 `www.yantai.gov.cn`（webId=1、tplSetId=uo2n7cvvGR8iPKdzxdBuu、tagId=「当前栏目列表」，另须 `unitType=ajax-xxgk`）**分页必须传 `paramJson={"pageNo":N,"pageSize":15}`**，否则无论 `pageSize` 传多大都只返首屏。加上后实现了 col22907 65 条／col22894 63 条／col22904 450 条／col22908 47 条／门户 col99956 900 条／col99961 299 条／col43171 421 条的**全量翻页核读**，这是本期能确证「Q4 目录零条目」「保租房 28号 零接续」的唯一手段。
+- **烟台门户规范目录 col43171 口径**：条目 421 条，标题含「四季度／第四季度」共 67 条，但**无一条属 2026 年四季度**（最新仍为 2026 Q3、09-30 10:54 发布）。判「Q4 未发布」须做全量逐条年份匹配，不能只看首页。
+- **北京 京建发〔2026〕555号 链接已失效**：第 85 期所用 `.../gfxwj40/xxyx/744164969/index.shtml` 本期实测 **404**；现行有效路径为 `.../qtzcwj/xxyx13/2026112314374495684/index.shtml`（PubDate 2026-11-20）。**引用旧期链接前须复测**。
+- **北京规范性文件栏（补充）**：`/bjjs/xxgk/zcwj2024/qtzcwj/xxyx13/` 为当前有效目录，URL 中 `2026120217360999316` 前 8 位为挂网日、后 9 位为序列号，**不能作为成文日依据**（京建发〔2026〕418号 挂网 12-02、成文 11-30）。
+- **武汉 `zcfg.json` 已 404**：原 `/xxgk/zcfgyjd_1/qtzdgkwj/zcfg.json` 本期返回 404，改读 `/xxgk/zcfgyjd_1/gfxwjsjk/` HTML 库（110 条、最新 DOCRELTIME 2026-10-12 武住更发〔2026〕21号，全表无 `/202611/`、`/202612/` URL）。**「JSON 条数≠最新成文日」的判零口径自本期起失效**，改以 HTML 库＋7 栏目交叉验证。
+- **佛山** `fszj.foshan.gov.cn/zwgk/txgg/content/post_<id>.html` 可直读（http），列表页内联标题与日期；**详情页 `<title>` 仅站点名「佛山市住房和城乡建设局」**，标题一致性须读正文 `<h1>` 或首段。
+- **杭州** `cxjw.hangzhou.gov.cn/col/col1229486199/`（规范性文件，pageId=1229486199、日期被 `<i>` 拆三段）；消防类文件另挂 `/col/col1229486232/` 类目，须并读。
+- **温州** `zjj.wenzhou.gov.cn/col/col1229206191/`（政策文件），JPAAS 标准接口可读，详情页「发布日期」精确到分钟；征求意见类挂「决策意见征集」栏而非文件栏，须两栏并读。
+- **广西** `zjt.gxzf.gov.cn` **须 http**（https 502），`/zfxxgk/fdzdgknr/wjtz/` 文件通知栏可直读。
+- **青岛** `sjw.qingdao.gov.cn` 本期 **http 200、https 超时**（连续第 2 期与 11-28 期相反），确认「http/https 间歇」，采集须双协议各试一次。
+- **天津决策意见征集** `/hdjl_70/jcyjzj/` 可直读，URL 中 `202611/t20261130_*` 为落款月／挂网日，公示期在正文。
+- **不可达复测**：河北 412（第 10 期延续，栏目与详情全站 412）、甘肃 DNS 000／`zjt.gansu.gov.cn` 412、青海 DNS 000／412、安徽 `/site/label/8888` 仍「系统繁忙」、河南 `/xxgk/wjtz/` 止 2020、海南 `/szjt/0400/iframelist_gg.shtml` iframe 空壳、潍坊 `zjj.weifang.gov.cn` 000、台州 `jsj.taizhou.gov.cn` 502；**无锡 `zjj.wuxi.gov.cn`＝民族宗教事务局、扬州 `zjj.yangzhou.gov.cn`＝民族宗教事务局，勿误采**（本期实测 SiteName 后未采）。
