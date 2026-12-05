@@ -210,3 +210,50 @@ git add -A && git commit -m "每日简报 2026-10-13" && git push -u origin main
 **踩坑**：GitHub 对 `ssh -T` 恒返回**退出码 1**（不提供 shell），脚本早期版本因 `set -o pipefail` + `grep -q` 管道被这个非零码带偏、误报「握手未通过」。已改为把输出重定向到临时文件再匹配 `successfully authenticated`。
 
 **安全红线**：本仓库是**公开仓库**，任何密钥正文都**不得**写入仓库内文件（脚本、文档一律只写逻辑与指纹，不写密钥）。若需轮换密钥：在 GitHub → Settings → SSH and GPG keys 删除旧公钥 → 重新生成 → 更新 `memory.md` 存档章节（脚本指纹常量 `EXPECT_FP` 需同步更新）。
+
+### 补记三：DNS 污染导致 SSH 被挡，改用**官方真实 IP 直连**（2026-12-06）
+
+本期（第 100 期）推送阶段遇到一种新的失败形态，与以往「网络不通」不同：
+
+| 现象 | 观察 |
+| --- | --- |
+| `ssh -T git@github.com` | `kex_exchange_identification: Connection closed by remote host`（**连接建立后立即被对端关闭**，不是超时、也不是 `Permission denied`） |
+| `hash -r && getent ahostsv4 github.com` | 解析结果为 **`43.139.79.195`**（不是 GitHub 的真实 IP 段） |
+| `nc`/`/dev/tcp` 探测 `github.com:22`、`:443` | **TCP 显示 CONNECTED** —— 假连通，能建连但服务端不是 GitHub |
+| `curl https://api.github.com/meta` | **可达**，可取得官方 `ssh_keys` 与 IP 段 |
+
+**根因**：本地 DNS 把 `github.com` / `ssh.github.com` 解析到了非 GitHub 的地址（`43.139.79.195`），TCP 能连上但握手被对端直接关闭，因此 `setup_ssh_key.sh` 的握手探测必然报「握手未通过」——**这并不代表密钥或权限有问题**。
+
+**正确处置（已验证可用）**：
+
+```bash
+# 1) 取 GitHub 官方真实 IP（140.82.112.0/20、140.82.113.x 等段均可），任选其一
+for ip in 140.82.112.3 140.82.113.3 140.82.114.3 20.205.243.166; do
+  timeout 10 bash -c "exec 3<>/dev/tcp/$ip/22 && echo $ip OK" 2>/dev/null
+done
+
+# 2) 先验证认证（能返回 successfully authenticated 即可推送）
+ssh -T -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+    -i /root/.ssh/id_rsa git@140.82.112.3
+
+# 3) 用真实 IP 作为 remote 主机推送（仓库路径仍是 gavincilp/dailybrief.git）
+ssh-keyscan -t rsa,ecdsa,ed25519 -p 22 140.82.112.3 > /tmp/gh_known_hosts 2>/dev/null
+git -c core.sshCommand="ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/tmp/gh_known_hosts \
+    -o ConnectTimeout=15 -i /root/.ssh/id_rsa" \
+    push git@140.82.112.3:gavincilp/dailybrief.git main
+```
+
+**本期实测结果**：`fcb8eae..128b1d3  main -> main` 推送成功；随后匿名 `git fetch https://github.com/...` 复核，远端 `HEAD` 已为 `128b1d3`（与本地一致）。
+
+**其他通道在本期的状态**（供后续判断用）：
+
+| 通道 | 状态 |
+| --- | --- |
+| SSH `github.com:22`（按 DNS 解析） | 假连通，握手即断 |
+| SSH `ssh.github.com:443` | 同上（`Connection closed by 43.139.79.195 port 443`） |
+| HTTPS git 匿名读（`git fetch` / `git ls-remote`） | **可用**（本期靠它核对远端进度） |
+| HTTPS git 写（push） | 无凭据，`could not read Username`；`gh auth status` 为未登录 |
+| `gitee.com` SSH | 可用（认证为 `xingjf`），但 `gitee.com/gavincilp` 404；按《GitHub发布说明.md》Gitee 已非发布目标，**不得**改推 Gitee |
+| ghproxy / gh-proxy / ghfast 镜像 | 可用（可下 zip 快照，仅作历史库兜底） |
+
+> 结论更新：**判据要从「连不连得上」改为「握手是否被对端异常关闭」**。`Connection closed by <某个非 GitHub IP>` 一律先查 `getent ahostsv4 github.com`，若解析结果不在 GitHub 官方段内，直接走真实 IP 直连，不要反复重试域名。
