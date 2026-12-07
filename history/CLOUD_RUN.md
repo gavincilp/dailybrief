@@ -257,3 +257,24 @@ git -c core.sshCommand="ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/t
 | ghproxy / gh-proxy / ghfast 镜像 | 可用（可下 zip 快照，仅作历史库兜底） |
 
 > 结论更新：**判据要从「连不连得上」改为「握手是否被对端异常关闭」**。`Connection closed by <某个非 GitHub IP>` 一律先查 `getent ahostsv4 github.com`，若解析结果不在 GitHub 官方段内，直接走真实 IP 直连，不要反复重试域名。
+
+### 补记四：实际链路（2026-12-08 第 102 期复核）
+
+本期 `setup_ssh_key.sh` 指纹校验通过、但 `ssh -T git@github.com` 报 `Connection closed by 43.139.79.195 port 22`（DNS 被解析到非 GitHub 地址），`git fetch https://github.com/...` 返回 **502**（与「HTTPS git 不可用」的历史结论不同，属本期出口异常）。
+
+**可用链路（本期验证）**：
+
+```bash
+# 1) 真实 IP 直连可用（140.82.112.3 / 140.82.113.3 / 20.205.243.166 三个均 TCP 可达）
+ssh-keyscan -t rsa,ecdsa,ed25519 -p 22 140.82.112.3 > /tmp/gh_known_hosts 2>/dev/null
+ssh -T -o StrictHostKeyChecking=no -o UserKnownHostsFile=/tmp/gh_known_hosts -i ~/.ssh/id_rsa git@140.82.112.3
+#   → Hi gavincilp/dailybrief! You've successfully authenticated
+
+# 2) 直接把 origin 指向真实 IP（仓库路径不变）
+git remote set-url origin git@140.82.112.3:gavincilp/dailybrief.git
+git fetch origin main && git merge --ff-only FETCH_HEAD
+git commit -m "每日简报 YYYY-MM-DD" && git push origin main     # 本期 32f1c3c..aff208a 成功
+```
+
+> 也可在 `~/.ssh/config` 中为 `Host 140.82.112.3` 固定 `IdentityFile`＋`UserKnownHostsFile`，之后 `git push` 无需额外参数。
+> 判据仍是「握手是否被对端异常关闭」：出现 `Connection closed by <非 GitHub IP>` 时先 `getent ahostsv4 github.com`，解析结果不在 GitHub 官方段即直接走真实 IP，**不要反复重试域名**。
