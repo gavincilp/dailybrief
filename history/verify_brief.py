@@ -67,14 +67,31 @@ def docno_keys(title):
     """
     m = RE_DOCNO.search(strip_tags(title))
     if not m:
-        return (None, None)
+        return (None, None, None)
     org, year, seq = m.group(1), m.group(2), int(m.group(3))
     fine = f'{org[-4:]}-{year}-{seq}'
-    return (f'{year}-{seq}', fine)
+    return (f'{year}-{seq}', fine, org)
 
 
 def docno_key(title):
     return docno_keys(title)[1]
+
+
+def org_compat(a, b):
+    """两件文号的机关代字是否可能指同一发文机关（2026-12-12 修订）。
+
+    粗键只取「年-序号」，本意是防「代字写法差异」（如 建办厅 vs 建办厅函、
+    川建行规 vs 川建）导致漏判；但完全不同机关的同序号也会落进同一粗键，
+    此时若标题模板相似（均含「关于印发《…管理办法》的通知」），相似度会
+    越过 0.55 而误判为重复收录。故粗键命中须叠加机关代字兼容性：
+    首字相同，或一方为另一方的子串，方视为同一机关的可能写法。
+    """
+    if not a or not b:
+        return True
+    a, b = a.strip(), b.strip()
+    if not a or not b:
+        return True
+    return a[0] == b[0] or a in b or b in a
 
 
 def sim(a, b):
@@ -97,7 +114,7 @@ def parse_items(html):
         _seq += 1
         mn = RE_NUM.search(inner) or RE_NUM_ALT.search(inner)
         mt = RE_TAG.search(b)
-        coarse, fine = docno_keys(title)
+        coarse, fine, org = docno_keys(title)
         out.append({
             'num': int(mn.group(1)) if mn else _seq,
             'title': title,
@@ -105,6 +122,7 @@ def parse_items(html):
             'tag': {'tag-first': 'first', 'tag-multi': 'multi', 'tag-cont': 'cont'}.get(mt.group(1)) if mt else '?',
             'docno': fine,
             'docno_coarse': coarse,
+            'org': org,
             'ntitle': norm_title(title),
         })
     return out
@@ -219,7 +237,7 @@ def main():
                 warns.append(f'跳过同期副本：{os.path.basename(f)}（标题重合度 {jac:.2f}）')
                 continue
         for it in h_items:
-            rec = (d, it['title'], it['tag'], it['ntitle'])
+            rec = (d, it['title'], it['tag'], it['ntitle'], it['org'])
             if it['docno']:
                 fine_index.setdefault(it['docno'], []).append(rec)
             if it['docno_coarse']:
@@ -248,14 +266,14 @@ def main():
             cands = coarse_index[it['docno_coarse']]
             best = max(cands, key=lambda r: sim(it['ntitle'], r[3]))
             s_ = sim(it['ntitle'], best[3])
-            if s_ >= 0.55:
+            if s_ >= 0.55 and org_compat(it['org'], best[4]):
                 hit, kind = best, f'文号（代字写法差异，标题相似度 {s_:.2f}）'
             else:
                 warns.append(f'文号疑似碰撞：{it["title"][:38]} ↔ {best[0]}「{best[1][:28]}」'
                              f'同为 {it["docno_coarse"]} 号，标题差异大，请人工确认')
         if not hit:
             continue
-        d, _t, tag, _n = hit
+        d, _t, tag, _n = hit[:4]
         if it['tag'] == 'cont':
             notes.append(f'【延续跟进·放行】{it["title"][:38]}｜{kind}命中 {d}')
             continue
