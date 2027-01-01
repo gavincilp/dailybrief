@@ -172,6 +172,58 @@ def main():
     errors, warns, notes = [], [], []
 
     if not items:
+        # 2027-01-02（第 121 期）补充：法定节假日等「真实零新增日」允许 0 条收录，
+        # 但必须在页头显式声明「今日收录 0 条」且首次/多次/延续均为 0，
+        # 同时通过 div 平衡与 tracking.json 重复建档检查，避免把解析失败伪装成零新增。
+        hs0 = header_stats(html)
+        zero_declared = (
+            hs0.get('count') == 0
+            and hs0.get('first') in (0, None)
+            and hs0.get('multi') in (0, None)
+            and hs0.get('cont') in (0, None)
+            and re.search(r'今日收录\s*0\s*条', strip_tags(html)) is not None
+        )
+        if zero_declared:
+            if html.count('<div') != html.count('</div>'):
+                print(f'[FATAL] div 不平衡：<div> {html.count("<div")} / </div> {html.count("</div>")}')
+                return 1
+            if not args.quiet:
+                print(f'校验对象：{os.path.basename(path)}（{today}）')
+                print('条目数：0 ｜ 首次 0 / 多次 0 / 延续 0（零新增日显式声明）')
+            tj0 = os.path.join(ROOT, 'history', 'tracking.json')
+            if os.path.exists(tj0):
+                try:
+                    topics0 = json.load(open(tj0, encoding='utf-8')).get('topics', [])
+                except Exception as e:
+                    print(f'[FATAL] tracking.json 解析失败：{e}')
+                    return 1
+                seen0 = {}
+                for i, x in enumerate(topics0):
+                    if not isinstance(x, dict):
+                        continue
+                    head = re.split(r'[；;]', str(x.get('first_region', '')))[0]
+                    if re.search(r'上位|依据|参照|落实|贯彻', head):
+                        head = ''
+                    if not head or not docno_key(head):
+                        head = re.split(r'[；;]', str(x.get('first_region', '')))[0]
+                        if not docno_key(head):
+                            head = str(x.get('first_region', ''))
+                    key0 = docno_key(head) if head else None
+                    if not key0:
+                        continue
+                    if key0 not in seen0:
+                        seen0[key0] = i
+                        continue
+                    j = seen0[key0]
+                    if sim(norm_title(str(topics0[j].get('topic', ''))),
+                           norm_title(str(x.get('topic', '')))) >= 0.6:
+                        print(f'[FATAL] 追踪库重复建档：{key0} 同时出现在 主题#{j} 与 主题#{i}')
+                        return 1
+                if not args.quiet:
+                    print(f'  [i] tracking.json 主题数 {len(topics0)}')
+            if not args.quiet:
+                print('结论：通过（零新增日：显式声明收录 0 条、结构完整、追踪库无重复建档）')
+            return 0
         if args.allow_parse_fail:
             if not args.quiet:
                 print(f'[SKIP] {os.path.basename(path)}：旧格式，未解析到 ititle 条目')
